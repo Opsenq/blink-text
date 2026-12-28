@@ -76,6 +76,8 @@ export const register = (username, password, { powChallenge, powNonce, acceptedT
 export const login = (username, password) =>
   api.post('/api/auth/login', { username, password }).then((r) => r.data);
 
+export const logout = () => api.post('/api/auth/logout').then((r) => r.data);
+
 export const getConversations = () =>
   api.get('/api/conversations').then((r) => r.data.conversations);
 
