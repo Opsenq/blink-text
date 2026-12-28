@@ -6,6 +6,13 @@
 const PAYLOAD_VERSION = 'v1';
 
 /**
+ * Upper bound for chainIdx accepted from clients. Clients derive message keys
+ * by walking the chain from 0, so an unbounded index is a CPU-denial-of-service
+ * vector for every recipient.
+ */
+const MAX_CHAIN_INDEX = 10000;
+
+/**
  * Validate an EncryptedMessage object (the canonical wire format).
  *
  * Expected shape:
@@ -41,6 +48,11 @@ function validateEncryptedMessage(msg) {
     if (!p.ciphertext || typeof p.ciphertext !== 'string') errors.push('payload.ciphertext must be a non-empty string');
     if (!p.iv || typeof p.iv !== 'string') errors.push('payload.iv must be a non-empty string');
     if (!p.version || typeof p.version !== 'string') errors.push('payload.version must be a non-empty string');
+    if (p.chainIdx !== undefined && p.chainIdx !== null) {
+      if (!Number.isInteger(p.chainIdx) || p.chainIdx < 0 || p.chainIdx > MAX_CHAIN_INDEX) {
+        errors.push(`payload.chainIdx must be an integer between 0 and ${MAX_CHAIN_INDEX}`);
+      }
+    }
   }
 
   return { valid: errors.length === 0, errors };
@@ -92,6 +104,7 @@ function validateDevice(device) {
 
 module.exports = {
   PAYLOAD_VERSION,
+  MAX_CHAIN_INDEX,
   validateEncryptedMessage,
   validateKeyExchange,
   validateDevice,

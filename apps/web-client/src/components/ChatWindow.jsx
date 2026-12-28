@@ -663,7 +663,7 @@ export default function ChatWindow({ conversation, messages, myUserId, loading, 
     return (
       <div style={{ ...s.window, alignItems: 'center', justifyContent: 'center', gap: '1.25rem', padding: '2rem' }} className="fade-in">
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.5 }}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        <p style={{ color: 'var(--text-primary)', fontSize: 'var(--text-lg)', fontWeight: 600, marginBottom: 0 }}>Welcome to Blink Text</p>
+        <p style={{ color: 'var(--text-primary)', fontSize: 'var(--text-lg)', fontWeight: 600, marginBottom: 0 }}>Welcome to Cypher</p>
         <p style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)', textAlign: 'center', maxWidth: '360px', lineHeight: 1.6, marginTop: 0 }}>
           Private messaging with end-to-end encryption.<br />No phone number. No email. No trace.
         </p>

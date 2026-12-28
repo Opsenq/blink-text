@@ -52,7 +52,7 @@ export default function WelcomePage({ onLogin, onRegister, onShowTerms, onShowPr
       }}>
         <MessageCircle size={22} style={{ color: '#fff' }} />
         <span style={{ color: '#fff', fontWeight: 700, fontSize: 'var(--text-lg)', letterSpacing: '-0.01em' }}>
-          Blink Text
+          Cypher
         </span>
       </div>
 
@@ -210,7 +210,7 @@ export default function WelcomePage({ onLogin, onRegister, onShowTerms, onShowPr
           Privacy
         </span>
         <a
-          href="https://github.com/Blink-deploy-in-a-blink/blink-text"
+          href="https://github.com/Opsenq/blink-text"
           target="_blank" rel="noopener noreferrer"
           style={{ color: 'var(--text-faint)', fontSize: 'var(--text-sm)', textDecoration: 'none' }}
           onMouseEnter={e => e.currentTarget.style.color = 'var(--text-muted)'}

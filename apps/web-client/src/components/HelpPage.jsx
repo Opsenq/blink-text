@@ -109,7 +109,7 @@ export default function HelpPage({ onBack }) {
         <div style={s.section}>
           <h2 style={s.h2}>Getting Started</h2>
           <p style={s.p}>
-            Blink Text is an end-to-end encrypted messenger. Everything you send is encrypted on your device
+            Cypher is an end-to-end encrypted messenger. Everything you send is encrypted on your device
             before it reaches the server — not even the server operator can read your messages.
           </p>
 
@@ -212,7 +212,7 @@ export default function HelpPage({ onBack }) {
             answer="There is no password recovery mechanism — we don't store email or phone. If you forget your password, you'll need to create a new account."
           />
           <FAQItem
-            question="Can I use Blink Text on multiple devices?"
+            question="Can I use Cypher on multiple devices?"
             answer="You can log in from multiple browsers. Each device generates its own encryption keys. You'll need to re-establish key exchange with your contacts from each new device."
           />
           <FAQItem

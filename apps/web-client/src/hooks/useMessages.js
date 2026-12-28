@@ -33,6 +33,9 @@ export function useMessages(conversationId, myUserId) {
   const [keyReady, setKeyReady] = useState(false);
   const isMounted = useRef(true);
   const prevConversationId = useRef(null);
+  // Socket listeners are registered once per conversation; keep a live ref to
+  // messages so edit events do not read a stale closure.
+  const messagesRef = useRef(messages);
   // In-memory queue of messages waiting for key exchange to complete.
   // Each entry: { type: 'text'|'media', plaintext?, file?, messageType?, replyToId?, optimisticMsg }
   const pendingQueue = useRef([]);
@@ -45,6 +48,10 @@ export function useMessages(conversationId, myUserId) {
     isMounted.current = true;
     return () => { isMounted.current = false; };
   }, []);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   // Retry decrypting previously failed messages when keys become available.
   const retryFailedDecryptions = useCallback(async () => {
@@ -349,7 +356,7 @@ export function useMessages(conversationId, myUserId) {
       if (cid !== conversationId) return;
       try {
         // Look up the original sender from current messages (only the sender can edit)
-        const originalMsg = messages.find((m) => m.id === messageId);
+        const originalMsg = messagesRef.current.find((m) => m.id === messageId);
         const senderId = originalMsg?.senderId;
         const plaintext = await decryptConversationMessage(conversationId, payload, senderId);
         updateCachedMessage(conversationId, messageId, (m) => ({ ...m, plaintext, edited: true, payload }));

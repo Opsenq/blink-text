@@ -31,6 +31,10 @@ import {
 // Engine backed by browser Web Crypto API
 const engine = new CryptoEngine(new BrowserProvider());
 
+// Must match packages/shared MAX_CHAIN_INDEX. Deriving from 0 is expensive,
+// so never accept an unbounded chain index from a message payload.
+const MAX_CHAIN_INDEX = 10000;
+
 // ---------------------------------------------------------------------------
 // In-memory stores
 // ---------------------------------------------------------------------------
@@ -251,6 +255,9 @@ async function _advanceSendChain(conversationId) {
  * For high-volume chats this should be cached, but for correctness it works.
  */
 async function _deriveMessageKeyAtCounter(rootKey, counter) {
+  if (!Number.isInteger(counter) || counter < 0 || counter > MAX_CHAIN_INDEX) {
+    throw new Error('Invalid chain index');
+  }
   let chainKey = rootKey;
   for (let i = 0; i <= counter; i++) {
     const step = await _hkdfChainStep(chainKey);
@@ -513,21 +520,20 @@ export async function setupConversationKey(conversationId, myUserId, { maxRetrie
   const existing = conversationKeys.get(conversationId);
   if (existing && existing.confirmed) return;
 
-  // Try to restore from IndexedDB (survives page refresh)
-  if (!existing) {
-    const restored = await restoreConversationKey(conversationId);
-    if (restored) {
-      // Key restored — join socket room so we receive future events
-      joinConversation(conversationId);
-      return;
-    }
-  }
-
   let releaseLock;
   const lock = new Promise((r) => { releaseLock = r; });
   setupLocks.set(conversationId, lock);
 
   try {
+    // Acquire the lock before awaiting IndexedDB restore, otherwise two
+    // concurrent callers can both restore/setup and publish different keys.
+    if (!conversationKeys.get(conversationId)) {
+      const restored = await restoreConversationKey(conversationId);
+      if (restored) {
+        joinConversation(conversationId);
+        return;
+      }
+    }
     await _doSetupConversationKey(conversationId, myUserId, { maxRetries, retryDelay });
   } finally {
     setupLocks.delete(conversationId);

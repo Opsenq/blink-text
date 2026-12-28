@@ -20,27 +20,32 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Auto-logout on expired/invalid token (401 or 403 on authenticated routes)
+// Auto-logout on expired/invalid token. A 403 can also mean a normal
+// authorization failure (e.g. no longer a participant), which should not
+// destroy the user's session.
 let isLoggingOut = false;
 api.interceptors.response.use(
   (response) => response,
   (error) => {
+    const status = error.response?.status;
+    const data = error.response?.data || {};
+    const isInvalidToken =
+      status === 401 ||
+      (status === 403 && (data.reason === 'session_expired' || data.error === 'Invalid or expired token'));
     if (
       !isLoggingOut &&
       error.response &&
-      (error.response.status === 401 || error.response.status === 403) &&
+      isInvalidToken &&
       // Don't auto-logout on login/register failures
       !error.config.url?.includes('/api/auth/login') &&
       !error.config.url?.includes('/api/auth/register') &&
-      // Don't auto-logout when admin verify returns 403 (normal for non-admins)
-      !(error.config.url?.includes('/api/admin/verify') && error.response.status === 403) &&
       // Don't auto-logout for guest sessions — they use sessionStorage, not localStorage
       !sessionStorage.getItem('blink-guest-token')
     ) {
       isLoggingOut = true;
 
       // Detect if the session was invalidated by a login on another device
-      const isSessionExpired = error.response.data?.reason === 'session_expired';
+      const isSessionExpired = data?.reason === 'session_expired';
 
       console.warn('[api] Token expired or invalid — clearing session');
       // Only clear session keys, NOT crypto keys (ephemeral keys, device ID)

@@ -494,8 +494,10 @@ router.get('/:id/messages', [param('id').isUUID()], (req, res) => {
 
     if (!participant) return res.status(403).json({ error: 'Not a participant in this conversation' });
 
-    const limit = Math.min(parseInt(req.query.limit) || 50, 200);
-    const before = req.query.before ? parseInt(req.query.before) : null;
+    const parsedLimit = parseInt(req.query.limit, 10);
+    const limit = Math.min(Math.max(Number.isFinite(parsedLimit) ? parsedLimit : 50, 1), 200);
+    const before = req.query.before ? parseInt(req.query.before, 10) : null;
+    const now = Date.now();
 
     let rows;
     if (before) {
@@ -505,10 +507,11 @@ router.get('/:id/messages', [param('id').isUUID()], (req, res) => {
         FROM messages
         WHERE conversation_id = ?
           AND id NOT IN (SELECT message_id FROM message_deletions WHERE user_id = ?)
+          AND (expires_at IS NULL OR expires_at > ?)
           AND timestamp < ?
         ORDER BY timestamp DESC
         LIMIT ?
-      `).all(req.params.id, req.user.id, before, limit);
+      `).all(req.params.id, req.user.id, now, before, limit);
       // Reverse to get chronological order
       rows.reverse();
     } else {
@@ -518,9 +521,10 @@ router.get('/:id/messages', [param('id').isUUID()], (req, res) => {
         FROM messages
         WHERE conversation_id = ?
           AND id NOT IN (SELECT message_id FROM message_deletions WHERE user_id = ?)
+          AND (expires_at IS NULL OR expires_at > ?)
         ORDER BY timestamp DESC
         LIMIT ?
-      `).all(req.params.id, req.user.id, limit);
+      `).all(req.params.id, req.user.id, now, limit);
       // Reverse to get chronological order
       rows.reverse();
     }
@@ -736,6 +740,9 @@ router.put(
   (req, res) => {
     const errors = validationResult(req);
     if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+    if (req.user.type === 'guest') {
+      return res.status(403).json({ error: 'Guests cannot change disappearing messages' });
+    }
 
     try {
       const participant = db.prepare(
@@ -795,6 +802,9 @@ router.put(
 router.delete('/:id/nuke', [param('id').isUUID()], (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+  if (req.user.type === 'guest') {
+    return res.status(403).json({ error: 'Guests cannot erase this conversation' });
+  }
 
   try {
     const participant = db.prepare(

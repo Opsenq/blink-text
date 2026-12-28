@@ -24,6 +24,9 @@ import {
 
 const engine = new CryptoEngine(new BrowserProvider());
 
+// Must match packages/shared MAX_CHAIN_INDEX.
+const MAX_CHAIN_INDEX = 10000;
+
 // ---------------------------------------------------------------------------
 // In-memory state
 // ---------------------------------------------------------------------------
@@ -349,6 +352,9 @@ async function _advanceGroupSendChain(conversationId) {
 }
 
 async function _deriveGroupMessageKeyAtCounter(senderKey, counter) {
+  if (!Number.isInteger(counter) || counter < 0 || counter > MAX_CHAIN_INDEX) {
+    throw new Error('Invalid group chain index');
+  }
   let chainKey = senderKey;
   for (let i = 0; i <= counter; i++) {
     const step = await _hkdfChainStep(chainKey);

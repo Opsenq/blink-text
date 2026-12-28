@@ -171,11 +171,11 @@ function MessengerView({ user, logout, onShowHelp }) {
     return onUnreadChange(() => setUnreadTick((t) => t + 1));
   }, []);
 
-  // Update page title with total unread count (e.g., "(3) Blink Text")
+  // Update page title with total unread count (e.g., "(3) Cypher")
   useEffect(() => {
     const updateTitle = () => {
       const total = getTotalUnread();
-      document.title = total > 0 ? `(${total > 99 ? '99+' : total}) Blink Text` : 'Blink Text';
+      document.title = total > 0 ? `(${total > 99 ? '99+' : total}) Cypher` : 'Cypher';
     };
     updateTitle();
     return onUnreadChange(updateTitle);
@@ -309,7 +309,7 @@ function MessengerView({ user, logout, onShowHelp }) {
       // Fire browser notification when tab is hidden (never reveal plaintext — privacy first)
       if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
         try {
-          const n = new Notification('Blink Text', {
+          const n = new Notification('Cypher', {
             body: 'New encrypted message',
             icon: '/favicon.ico',
             tag: 'blink-msg-' + msg.conversationId, // collapse multiple from same convo
