@@ -14,7 +14,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License" /></a>
-  <img src="https://img.shields.io/badge/node-%3E%3D18-brightgreen.svg" alt="Node.js" />
+  <img src="https://img.shields.io/badge/node-%3E%3D20.19-brightgreen.svg" alt="Node.js" />
   <img src="https://img.shields.io/badge/encryption-AES--256--GCM-blueviolet.svg" alt="Encryption" />
   <img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs Welcome" />
 </p>
@@ -101,7 +101,7 @@ Full column-level detail is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 | Tool | Minimum |
 |---|---|
-| Node.js | 18 (20+ recommended) |
+| Node.js | 20.19+ (or 22.12+) |
 | npm | 9 (workspaces required) |
 
 No database server needed — SQLite is embedded.
