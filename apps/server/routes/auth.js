@@ -2,14 +2,21 @@
 
 const express = require('express');
 const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
 const bcrypt = require('bcryptjs');
 const { body, validationResult } = require('express-validator');
 const { v4: uuidv4 } = require('uuid');
 const rateLimit = require('express-rate-limit');
 const db = require('../db');
-const { signToken, authenticateToken } = require('../auth');
+const { signToken, authenticateToken, authenticateAnyToken } = require('../auth');
+const { disconnectUserSockets } = require('../realtime');
 
 const router = express.Router();
+
+const UPLOADS_DIR = process.env.UPLOADS_DIR
+  ? path.resolve(process.env.UPLOADS_DIR)
+  : path.join(__dirname, '..', 'uploads');
 
 // Account lockout settings
 const MAX_FAILED_LOGIN_ATTEMPTS = 5;
@@ -227,6 +234,8 @@ router.post(
       // The old JWT will fail nonce checks on the next API call or WebSocket event.
       const sessionNonce = crypto.randomBytes(16).toString('hex');
       db.prepare('UPDATE users SET session_nonce = ? WHERE id = ?').run(sessionNonce, user.id);
+      // Drop sockets from the previous session; the old token is now invalid.
+      disconnectUserSockets(req.app.get('io'), user.id);
 
       const token = signToken({ id: user.id, username: user.username, nonce: sessionNonce });
       return res.json({
@@ -239,6 +248,25 @@ router.post(
     }
   }
 );
+
+// POST /api/auth/logout — revoke the current session and disconnect its sockets
+router.post('/logout', authenticateAnyToken, (req, res) => {
+  try {
+    if (req.user.type === 'guest') {
+      db.prepare('UPDATE guest_sessions SET is_kicked = 1 WHERE id = ?').run(req.user.id);
+      db.prepare('DELETE FROM conversation_participants WHERE conversation_id = ? AND user_id = ?')
+        .run(req.user.conversationId, req.user.id);
+    } else {
+      const nonce = crypto.randomBytes(16).toString('hex');
+      db.prepare('UPDATE users SET session_nonce = ? WHERE id = ?').run(nonce, req.user.id);
+    }
+    disconnectUserSockets(req.app.get('io'), req.user.id);
+    return res.json({ message: 'Logged out' });
+  } catch (err) {
+    console.error('Logout error:', err);
+    return res.status(500).json({ error: 'Internal server error' });
+  }
+});
 
 // POST /api/auth/refresh — issue a fresh token while the current one is still valid
 router.post('/refresh', authenticateToken, (req, res) => {
@@ -415,7 +443,7 @@ router.put(
   }
 );
 
-// DELETE /api/auth/account - soft-delete the user's account
+// DELETE /api/auth/account - permanently delete the user's account and data
 router.delete(
   '/account',
   authenticateToken,
@@ -436,32 +464,42 @@ router.delete(
       const valid = await bcrypt.compare(password, user.password_hash);
       if (!valid) return res.status(401).json({ error: 'Incorrect password' });
 
-      const deleteAccount = db.transaction(() => {
-        // Soft-delete: mark user as deleted, scramble credentials so they can't log in
-        db.prepare(
-          'UPDATE users SET deleted_at = unixepoch(), password_hash = ?, username = ? WHERE id = ?'
-        ).run('DELETED', `deleted_${user.id.slice(0, 8)}`, req.user.id);
+      // Gather cleanup data before the user row (and cascades) disappear.
+      const mediaRows = db.prepare('SELECT file_path FROM media WHERE sender_id = ?').all(req.user.id);
+      const peers = db.prepare(`
+        SELECT DISTINCT cp2.user_id FROM conversation_participants cp1
+        JOIN conversation_participants cp2 ON cp2.conversation_id = cp1.conversation_id
+        WHERE cp1.user_id = ? AND cp2.user_id != ?
+      `).all(req.user.id, req.user.id);
 
-        // Remove devices and key exchange data
+      const deleteAccount = db.transaction(() => {
+        // Hard-delete the account and everything linked to it. Most tables
+        // cascade from users; group key tables have no FK, so remove them here.
+        db.prepare('DELETE FROM group_sender_keys WHERE sender_user_id = ? OR recipient_user_id = ?').run(req.user.id, req.user.id);
+        db.prepare('DELETE FROM group_pairwise_keys WHERE user_id = ? OR peer_user_id = ?').run(req.user.id, req.user.id);
+        db.prepare('DELETE FROM message_deletions WHERE user_id = ?').run(req.user.id);
         db.prepare('DELETE FROM devices WHERE user_id = ?').run(req.user.id);
         db.prepare('DELETE FROM key_exchange_data WHERE user_id = ?').run(req.user.id);
-
-        if (deleteConversations) {
-          // Remove the user from all conversations; CASCADE will clean up
-          // For DMs where user is removed, the other person keeps the convo
-          db.prepare('DELETE FROM conversation_participants WHERE user_id = ?').run(req.user.id);
-        }
+        db.prepare('DELETE FROM user_blocks WHERE blocker_id = ? OR blocked_id = ?').run(req.user.id, req.user.id);
+        db.prepare('DELETE FROM reports WHERE reporter_id = ? OR reported_user_id = ?').run(req.user.id, req.user.id);
+        db.prepare('DELETE FROM media WHERE sender_id = ?').run(req.user.id);
+        db.prepare('DELETE FROM messages WHERE sender_id = ?').run(req.user.id);
+        db.prepare('DELETE FROM conversation_participants WHERE user_id = ?').run(req.user.id);
+        db.prepare('DELETE FROM users WHERE id = ?').run(req.user.id);
       });
       deleteAccount();
+
+      // Remove encrypted upload files from disk (best effort).
+      for (const row of mediaRows) {
+        try {
+          if (row.file_path) fs.unlinkSync(path.join(UPLOADS_DIR, path.basename(row.file_path)));
+        } catch (_e) { /* best effort */ }
+      }
+      disconnectUserSockets(req.app.get('io'), req.user.id);
 
       // Notify only users who share a conversation with the deleted user (Issue 5.2)
       const io = req.app.get('io');
       if (io) {
-        const peers = db.prepare(`
-          SELECT DISTINCT cp2.user_id FROM conversation_participants cp1
-          JOIN conversation_participants cp2 ON cp2.conversation_id = cp1.conversation_id
-          WHERE cp1.user_id = ? AND cp2.user_id != ?
-        `).all(req.user.id, req.user.id);
         for (const peer of peers) {
           io.to(peer.user_id).emit('user_deleted', { userId: req.user.id });
         }

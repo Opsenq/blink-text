@@ -184,6 +184,18 @@ function registerSocketHandlers(io) {
 
         console.log(`[expiry] Cleaned up ${staleGuests.length} stale guest session(s)`);
       }
+
+      // Remove encrypted uploads that were never attached to a message.
+      const ORPHAN_MEDIA_AGE_SECONDS = 24 * 60 * 60;
+      const orphanMedia = db.prepare(
+        'SELECT m.id, m.file_path FROM media m WHERE m.created_at < ? AND NOT EXISTS (SELECT 1 FROM messages msg WHERE msg.media_id = m.id)'
+      ).all(Math.floor(now / 1000) - ORPHAN_MEDIA_AGE_SECONDS);
+      for (const media of orphanMedia) {
+        try {
+          if (media.file_path) fs.unlinkSync(path.join(UPLOADS_DIR, path.basename(media.file_path)));
+        } catch (_e) { /* best effort */ }
+        db.prepare('DELETE FROM media WHERE id = ?').run(media.id);
+      }
     } catch (err) {
       console.error('[expiry] Cleanup error:', err);
     }

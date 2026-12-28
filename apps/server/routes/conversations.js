@@ -8,6 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const db = require('../db');
 const { authenticateToken, authenticateAnyToken, signGuestToken } = require('../auth');
+const { disconnectUserSockets, leaveConversationSockets } = require('../realtime');
 
 const UPLOADS_DIR = process.env.UPLOADS_DIR
   ? path.resolve(process.env.UPLOADS_DIR)
@@ -1017,6 +1018,8 @@ router.post(
       ).get(req.params.id, userId);
       if (!target) return res.status(404).json({ error: 'User is not a participant' });
 
+      const isGuest = !!db.prepare('SELECT 1 FROM guest_sessions WHERE id = ?').get(userId);
+
       const kickTransaction = db.transaction(() => {
         // Remove from participants
         db.prepare(
@@ -1053,6 +1056,8 @@ router.post(
           conversationId: req.params.id,
           kickedBy: req.user.id,
         });
+        leaveConversationSockets(io, userId, req.params.id);
+        if (isGuest) disconnectUserSockets(io, userId);
       }
 
       return res.json({ kicked: true, userId });
