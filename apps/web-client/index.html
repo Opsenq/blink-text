@@ -7,7 +7,7 @@
     <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
-    <title>Blink Text — Encrypted Messaging</title>
+    <title>Cypher — Encrypted Messaging</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -18,10 +18,7 @@
       [data-theme="amoled"] body { background: #000000; }
       #root { height: 100%; display: flex; flex-direction: column; overflow: hidden; }
     </style>
-    <script>
-      // Apply saved theme before first paint to prevent flash
-      (function(){var t=localStorage.getItem('blink-theme');if(t==='amoled')document.documentElement.setAttribute('data-theme','amoled');})();
-    </script>
+    <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>

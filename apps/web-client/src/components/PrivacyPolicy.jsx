@@ -29,7 +29,7 @@ export default function PrivacyPolicy({ onBack }) {
         <div style={styles.section}>
           <h2 style={styles.sectionTitle}>1. Overview</h2>
           <p>
-            Blink-Text is designed with privacy as a core principle. We use end-to-end encryption so that
+            Cypher is designed with privacy as a core principle. We use end-to-end encryption so that
             only you and the people you communicate with can read your messages. This policy explains what
             data we collect, how we use it, and your rights.
           </p>

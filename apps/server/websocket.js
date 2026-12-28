@@ -6,7 +6,7 @@ const { v4: uuidv4, validate: uuidValidate } = require('uuid');
 const fs = require('fs');
 const path = require('path');
 const db = require('./db');
-const { validateEncryptedMessage, validateKeyExchange } = require('@blink-text/shared');
+const { validateEncryptedMessage, validateKeyExchange, MAX_CHAIN_INDEX } = require('@blink-text/shared');
 
 const JWT_SECRET = process.env.JWT_SECRET; // validated at startup by auth.js
 const UPLOADS_DIR = process.env.UPLOADS_DIR
@@ -64,8 +64,6 @@ function registerSocketHandlers(io) {
       const expired = db.prepare(
         'SELECT id, conversation_id, media_id FROM messages WHERE expires_at IS NOT NULL AND expires_at <= ?'
       ).all(now);
-
-      if (expired.length === 0) return;
 
       // Group by conversation for batched socket events
       const byConversation = {};
@@ -159,7 +157,7 @@ function registerSocketHandlers(io) {
       // ── Stale guest session cleanup: remove guests not seen for 24h ──
       const GUEST_STALE_MS = 24 * 60 * 60 * 1000;
       const staleGuests = db.prepare(
-        'SELECT id, conversation_id FROM guest_sessions WHERE last_seen_at < ? AND is_kicked = 0'
+        'SELECT id, conversation_id FROM guest_sessions WHERE last_seen_at < ?'
       ).all(now - GUEST_STALE_MS);
 
       if (staleGuests.length > 0) {
@@ -195,7 +193,7 @@ function registerSocketHandlers(io) {
   io.use((socket, next) => {
     const token = socket.handshake.auth && socket.handshake.auth.token;
     if (!token) return next(new Error('Authentication token required'));
-    jwt.verify(token, JWT_SECRET, (err, decoded) => {
+    jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }, (err, decoded) => {
       if (err) return next(new Error('Invalid or expired token'));
 
       // ── Guest token ──
@@ -261,12 +259,19 @@ function registerSocketHandlers(io) {
       io.to(peer.user_id).emit('user_connected', { userId, username });
     }
 
-    socket.on('join_conversation', ({ conversationId }) => {
+    socket.on('join_conversation', (payload = {}) => {
+      const conversationId = payload && typeof payload === 'object' ? payload.conversationId : null;
       if (!conversationId || typeof conversationId !== 'string') return;
 
       // Guests can only join their assigned conversation
       if (userType === 'guest' && conversationId !== socket.user.conversationId) {
         socket.emit('error', { message: 'Guests can only join their assigned room' });
+        return;
+      }
+
+      const conversation = db.prepare('SELECT expires_at FROM conversations WHERE id = ?').get(conversationId);
+      if (!conversation || (conversation.expires_at && conversation.expires_at <= Date.now())) {
+        socket.emit('error', { message: 'Conversation not found or expired' });
         return;
       }
 
@@ -284,7 +289,8 @@ function registerSocketHandlers(io) {
     });
 
     // Leave a conversation room — called when the user switches away (Issue 1.2)
-    socket.on('leave_conversation', ({ conversationId }) => {
+    socket.on('leave_conversation', (payload = {}) => {
+      const conversationId = payload && typeof payload === 'object' ? payload.conversationId : null;
       if (!conversationId || typeof conversationId !== 'string') return;
       socket.leave(conversationId);
       console.log(`[WS] ${username} left room ${conversationId}`);
@@ -351,6 +357,16 @@ function registerSocketHandlers(io) {
         const mediaId = (msg && msg.mediaId) || null;
         const chainIdx = (encPayload.chainIdx != null) ? encPayload.chainIdx : null;
 
+        if (mediaId) {
+          const ownedMedia = db.prepare(
+            'SELECT 1 FROM media WHERE id = ? AND sender_id = ? AND conversation_id = ?'
+          ).get(mediaId, userId, conversationId);
+          if (!ownedMedia) {
+            if (typeof ack === 'function') ack({ error: 'Invalid media reference' });
+            return;
+          }
+        }
+
         // Check if sender is blocked by any participant or has blocked any participant
         const otherParticipants = db.prepare(
           'SELECT user_id FROM conversation_participants WHERE conversation_id = ? AND user_id != ?'
@@ -367,7 +383,11 @@ function registerSocketHandlers(io) {
         }
 
         // Look up conversation's disappearing message timer
-        const conv = db.prepare('SELECT disappear_after FROM conversations WHERE id = ?').get(conversationId);
+        const conv = db.prepare('SELECT disappear_after, expires_at FROM conversations WHERE id = ?').get(conversationId);
+        if (!conv || (conv.expires_at && conv.expires_at <= Date.now())) {
+          if (typeof ack === 'function') ack({ error: 'Conversation not found or expired' });
+          return;
+        }
         const expiresAt = (conv && conv.disappear_after) ? timestamp + conv.disappear_after : null;
 
         db.prepare(
@@ -533,7 +553,8 @@ function registerSocketHandlers(io) {
       if (typeof ack === 'function') ack({ success: true });
     });
 
-    socket.on('edit_message', ({ conversationId, messageId, payload: encPayload }, ack) => {
+    socket.on('edit_message', (data, ack) => {
+      const { conversationId, messageId, payload: encPayload } = data && typeof data === 'object' ? data : {};
       if (!wsRateCheck(userId)) {
         if (typeof ack === 'function') ack({ error: 'Rate limit exceeded. Please slow down.' });
         return;
@@ -556,6 +577,10 @@ function registerSocketHandlers(io) {
       }
       if (typeof iv !== 'string' || iv.length === 0) {
         if (typeof ack === 'function') ack({ error: 'Invalid encrypted payload' });
+        return;
+      }
+      if (chainIdx != null && (!Number.isInteger(chainIdx) || chainIdx < 0 || chainIdx > MAX_CHAIN_INDEX)) {
+        if (typeof ack === 'function') ack({ error: `Invalid chain index (0-${MAX_CHAIN_INDEX})` });
         return;
       }
 
@@ -588,7 +613,8 @@ function registerSocketHandlers(io) {
       }
     });
 
-    socket.on('delete_message', ({ conversationId, messageId, mode }, ack) => {
+    socket.on('delete_message', (data, ack) => {
+      const { conversationId, messageId, mode } = data && typeof data === 'object' ? data : {};
       if (!conversationId || !messageId) {
         if (typeof ack === 'function') ack({ error: 'Missing fields' });
         return;

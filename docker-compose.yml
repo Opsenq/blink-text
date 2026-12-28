@@ -10,6 +10,7 @@ services:
       - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET in .env (min 32 chars)}
       - PORT=3001
       - DATABASE_PATH=/data/blink.db
+      - UPLOADS_DIR=/data/uploads
       - CLIENT_ORIGIN=${CLIENT_ORIGIN:-http://localhost:8080}
       - TRUST_PROXY=1
       - ALLOW_LAN=${ALLOW_LAN:-false}
@@ -18,7 +19,6 @@ services:
       - MAX_CONVERSATIONS_PER_USER=${MAX_CONVERSATIONS_PER_USER:-500}
     volumes:
       - db_data:/data
-      - uploads:/app/apps/server/uploads
     expose:
       - "3001"
     healthcheck:
@@ -46,6 +46,4 @@ services:
 
 volumes:
   db_data:
-    driver: local
-  uploads:
     driver: local

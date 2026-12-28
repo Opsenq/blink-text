@@ -29,7 +29,7 @@ export default function TermsOfService({ onBack }) {
         <div style={styles.section}>
           <h2 style={styles.sectionTitle}>1. Acceptance of Terms</h2>
           <p>
-            By creating an account or using Blink-Text ("the Service"), you agree to be bound by these
+            By creating an account or using Cypher ("the Service"), you agree to be bound by these
             Terms of Service. If you do not agree, do not use the Service.
           </p>
         </div>
@@ -37,7 +37,7 @@ export default function TermsOfService({ onBack }) {
         <div style={styles.section}>
           <h2 style={styles.sectionTitle}>2. Description of Service</h2>
           <p>
-            Blink-Text is an end-to-end encrypted messaging platform. Messages are encrypted on your device
+            Cypher is an end-to-end encrypted messaging platform. Messages are encrypted on your device
             and the server acts only as a relay. We cannot read your messages and do not store plaintext content.
           </p>
         </div>
@@ -93,7 +93,7 @@ export default function TermsOfService({ onBack }) {
         <div style={styles.section}>
           <h2 style={styles.sectionTitle}>8. Limitation of Liability</h2>
           <p>
-            To the fullest extent permitted by law, Blink-Text shall not be liable for any indirect, incidental,
+            To the fullest extent permitted by law, Cypher shall not be liable for any indirect, incidental,
             special, or consequential damages arising from your use of the Service.
           </p>
         </div>

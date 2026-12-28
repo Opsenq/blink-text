@@ -63,13 +63,15 @@ COPY --from=builder /build/packages/shared     ./packages/shared
 COPY --from=builder /build/packages/crypto/package.json ./packages/crypto/package.json
 COPY --from=builder /build/packages/crypto/dist         ./packages/crypto/dist
 
-# Create directories for persistent data
-RUN mkdir -p /data /app/apps/server/uploads
+# Create the single persistent data directory (SQLite database + encrypted uploads)
+RUN mkdir -p /data/uploads
+VOLUME ["/data"]
 
 # Default environment — can be overridden in docker-compose.yml or .env
 ENV NODE_ENV=production \
     PORT=3001 \
     DATABASE_PATH=/data/blink.db \
+    UPLOADS_DIR=/data/uploads \
     TRUST_PROXY=1
 
 EXPOSE 3001

@@ -24,8 +24,18 @@ const { registerSocketHandlers } = require('./websocket');
 const app = express();
 const httpServer = http.createServer(app);
 
-// Trust proxy so req.ip returns the real client IP behind reverse proxies
-app.set('trust proxy', process.env.TRUST_PROXY || 'loopback');
+// Trust proxy so req.ip returns the real client IP behind reverse proxies.
+// Express treats a string like "1" as an IP pattern, not a hop count, so parse
+// numeric values explicitly (Dockerfile/Docker Compose set TRUST_PROXY=1).
+function trustProxySetting(raw) {
+  if (!raw) return 'loopback';
+  const value = String(raw).trim();
+  if (/^\d+$/.test(value)) return Number(value);
+  if (value === 'true') return true;
+  if (value === 'false') return false;
+  return value;
+}
+app.set('trust proxy', trustProxySetting(process.env.TRUST_PROXY));
 
 const CLIENT_ORIGIN = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 const PORT = parseInt(process.env.PORT || '3001', 10);
@@ -65,7 +75,8 @@ app.use(helmet({
       fontSrc: ["'self'", 'https:', 'data:'],
       formAction: ["'self'"],
       frameAncestors: ["'self'"],
-      imgSrc: ["'self'", 'data:'],
+      imgSrc: ["'self'", 'data:', 'blob:'],
+      mediaSrc: ["'self'", 'blob:'],
       objectSrc: ["'none'"],
       scriptSrc: ["'self'"],
       scriptSrcAttr: ["'none'"],
@@ -171,7 +182,7 @@ app.set('io', io);
 registerSocketHandlers(io);
 
 httpServer.listen(PORT, () => {
-  console.log(`Blink-Text server listening on port ${PORT}`);
+  console.log(`Cypher server listening on port ${PORT}`);
 });
 
 module.exports = { app, httpServer };

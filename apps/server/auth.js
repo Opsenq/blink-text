@@ -4,9 +4,10 @@ require('dotenv').config();
 const jwt = require('jsonwebtoken');
 
 const JWT_SECRET = process.env.JWT_SECRET;
-if (!JWT_SECRET || JWT_SECRET.length < 32) {
+const PLACEHOLDER_SECRET_PATTERN = /(replace[_-]?with|change[_-]?me|changeme|your[_-]?(secret|token)|example)/i;
+if (!JWT_SECRET || JWT_SECRET.length < 32 || PLACEHOLDER_SECRET_PATTERN.test(JWT_SECRET)) {
   console.error(
-    '[FATAL] JWT_SECRET must be set via environment variable and be at least 32 characters. Exiting.'
+    '[FATAL] JWT_SECRET must be a real secret of at least 32 characters (not a placeholder). Exiting.'
   );
   process.exit(1);
 }
@@ -27,7 +28,7 @@ function authenticateToken(req, res, next) {
     return res.status(401).json({ error: 'Access token required' });
   }
 
-  jwt.verify(token, JWT_SECRET, (err, user) => {
+  jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }, (err, user) => {
     if (err) {
       return res.status(403).json({ error: 'Invalid or expired token' });
     }
@@ -70,7 +71,7 @@ function authenticateToken(req, res, next) {
  * @returns {string} signed JWT
  */
 function signToken(payload) {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '30d' });
+  return jwt.sign(payload, JWT_SECRET, { algorithm: 'HS256', expiresIn: '30d' });
 }
 
 /**
@@ -78,7 +79,7 @@ function signToken(payload) {
  * Guest tokens carry: { guestId, conversationId, displayName, type: 'guest' }
  */
 function signGuestToken(payload) {
-  return jwt.sign({ ...payload, type: 'guest' }, JWT_SECRET, { expiresIn: '24h' });
+  return jwt.sign({ ...payload, type: 'guest' }, JWT_SECRET, { algorithm: 'HS256', expiresIn: '24h' });
 }
 
 /**
@@ -98,7 +99,7 @@ function authenticateAnyToken(req, res, next) {
     return res.status(401).json({ error: 'Access token required' });
   }
 
-  jwt.verify(token, JWT_SECRET, (err, decoded) => {
+  jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }, (err, decoded) => {
     if (err) {
       return res.status(403).json({ error: 'Invalid or expired token' });
     }

@@ -663,7 +663,7 @@ export default function ChatWindow({ conversation, messages, myUserId, loading, 
     return (
       <div style={{ ...s.window, alignItems: 'center', justifyContent: 'center', gap: '1.25rem', padding: '2rem' }} className="fade-in">
         <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ opacity: 0.5 }}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        <p style={{ color: 'var(--text-primary)', fontSize: 'var(--text-lg)', fontWeight: 600, marginBottom: 0 }}>Welcome to Blink Text</p>
+        <p style={{ color: 'var(--text-primary)', fontSize: 'var(--text-lg)', fontWeight: 600, marginBottom: 0 }}>Welcome to Cypher</p>
         <p style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)', textAlign: 'center', maxWidth: '360px', lineHeight: 1.6, marginTop: 0 }}>
           Private messaging with end-to-end encryption.<br />No phone number. No email. No trace.
         </p>
@@ -943,14 +943,19 @@ export default function ChatWindow({ conversation, messages, myUserId, loading, 
                 {(msg.messageType === 'image' || msg.messageType === 'video' || msg.messageType === 'voice') && msg.mediaId ? (
                   <MediaBubble msg={msg} mine={mine} conversationId={conversation.id} onPreview={setPreviewMedia} />
                 ) : (
-                  <div style={msg.plaintext === '[unable to decrypt]'
+                  <div style={msg._undecryptable || msg.plaintext === '[unable to decrypt]'
                     ? { ...s.bubble(mine), background: 'var(--bg-elevated)', border: '1px dashed var(--border-light)', fontStyle: 'italic', color: 'var(--text-faint)', fontSize: 'var(--text-sm)' }
                     : msg._queued
                     ? { ...s.bubble(mine), opacity: 0.6 }
                     : s.bubble(mine)
                   }>
-                    {msg.plaintext === '[unable to decrypt]'
-                      ? '🔒 This message can\'t be decrypted — encryption keys have changed'
+                    {msg._undecryptable || msg.plaintext === '[unable to decrypt]'
+                      ? keyReady
+                        ? '🔒 Encrypted message — key not available on this device'
+                        : <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.35rem', width: '100%' }}>
+                            <span style={{ display: 'inline-block', width: '70%', height: '0.75em', borderRadius: '3px', background: 'var(--border-light)', animation: 'pulse 1.5s ease-in-out infinite' }} />
+                            <span style={{ display: 'inline-block', width: '45%', height: '0.75em', borderRadius: '3px', background: 'var(--border-light)', animation: 'pulse 1.5s ease-in-out infinite', animationDelay: '0.2s' }} />
+                          </span>
                       : linkifyText(msg.plaintext)}
                     {msg.edited && <span style={s.edited}>(edited)</span>}
                     {msg._failed && <span style={{ ...s.edited, color: 'var(--danger-muted)' }}> (failed)</span>}
