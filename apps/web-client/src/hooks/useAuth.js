@@ -1,5 +1,5 @@
 import { useState, useCallback, useEffect } from 'react';
-import { login as apiLogin, register as apiRegister, refreshToken as apiRefreshToken, getPowChallenge } from '../services/api.js';
+import { login as apiLogin, register as apiRegister, refreshToken as apiRefreshToken, getPowChallenge, logout as apiLogout } from '../services/api.js';
 import { connectSocket, disconnectSocket } from '../services/socket.js';
 import { initializeIdentity, clearAllCryptoKeys, isIdentityReady } from '../services/cryptoService.js';
 import { solvePoW } from '../services/powService.js';
@@ -175,6 +175,9 @@ export function useAuth() {
   );
 
   const logout = useCallback(async () => {
+    // Revoke the server-side session before wiping local state.
+    try { await apiLogout(); } catch (_) { /* token may already be invalid */ }
+
     // ── SECURITY: Total state annihilation on logout ──
     // 1. Disconnect real-time transports first (prevents any late messages)
     disconnectSocket();
