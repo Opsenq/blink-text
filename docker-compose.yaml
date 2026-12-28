@@ -1,0 +1,28 @@
+# Managed by Blink — do not edit manually (service: cypher)
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3001"
+    environment:
+      NODE_ENV: production
+      PORT: "${PORT:-3001}"
+      JWT_SECRET: "${JWT_SECRET}"
+      CLIENT_ORIGIN: "${CLIENT_ORIGIN:-http://localhost:3001}"
+      DATABASE_PATH: "${DATABASE_PATH:-/data/app.db}"
+      UPLOADS_DIR: "${UPLOADS_DIR:-/data/uploads}"
+      TRUST_PROXY: "${TRUST_PROXY:-false}"
+      ALLOW_LAN: "${ALLOW_LAN:-false}"
+      MAX_DEVICES_PER_USER: "${MAX_DEVICES_PER_USER:-5}"
+      MAX_STORAGE_PER_USER: "${MAX_STORAGE_PER_USER:-104857600}"
+      MAX_CONVERSATIONS_PER_USER: "${MAX_CONVERSATIONS_PER_USER:-100}"
+    volumes:
+      - db_data:/data
+    restart: unless-stopped
+
+volumes:
+  db_data:
